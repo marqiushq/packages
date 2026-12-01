@@ -13,6 +13,7 @@
 #   apt/marqius.sources                        apt's source, with the key inside it
 #   apt/dists/stable/                          InRelease, Release, Release.gpg, Packages
 #   apt/pool/main/m/marqius-wkhtmltopdf/       the .deb files
+#   apt/pool/main/m/marqius-wkhtmltopdf-names/ the names package's .deb files (from 0.12.19)
 #   rpm/marqius.repo                           dnf's repository file
 #   rpm/repodata/                              repomd.xml, signed as repomd.xml.asc
 #   rpm/packages/                              the .rpm files, each signed
@@ -40,6 +41,12 @@ case "$MARQIUS_APK_KEY_NAME" in *.rsa.pub) ;; *) echo "MARQIUS_APK_KEY_NAME must
 # ---- the packages, where each repository wants them
 mkdir -p "$site/apt/pool/main/m/marqius-wkhtmltopdf" "$site/rpm/packages" "$site/alpine/x86_64" "$site/alpine/aarch64"
 cp "$pool"/marqius-wkhtmltopdf_*.deb "$site/apt/pool/main/m/marqius-wkhtmltopdf/"
+# the names package, from 0.12.19 on (package/names.yaml)
+for deb in "$pool"/marqius-wkhtmltopdf-names_*.deb; do
+    [ -e "$deb" ] || continue
+    mkdir -p "$site/apt/pool/main/m/marqius-wkhtmltopdf-names"
+    cp "$deb" "$site/apt/pool/main/m/marqius-wkhtmltopdf-names/"
+done
 cp "$pool"/marqius-wkhtmltopdf-*.rpm "$site/rpm/packages/"
 for apk in "$pool"/marqius-wkhtmltopdf-*.apk; do
     name="${apk##*/}"                       # marqius-wkhtmltopdf-0.12.9-r1.x86_64.apk

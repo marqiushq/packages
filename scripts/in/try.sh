@@ -221,6 +221,35 @@ remove_lines() {
     pass "README's remove line removed it, took the names away and put the old wkhtmltopdf back"
 }
 
+# "apt install wkhtmltopdf", as programs that need wkhtmltopdf by name ask for it (raspberry-noaa-v2's
+# installer): the system's own wkhtmltopdf where its archive has one, else marqius-wkhtmltopdf-names,
+# whose /usr/bin/wkhtmltopdf and wkhtmltoimage run marqius; removed, it leaves marqius-wkhtmltopdf
+wkhtmltopdf_package() {
+    [ "$FAMILY" = apt ] || return 0
+    chosen="$(apt-get install -s wkhtmltopdf 2>&1 | sed -n 's/^Inst \([^ ]*\) .*/\1/p' | tr '\n' ' ')"
+    if apt-cache show wkhtmltopdf 2>/dev/null | grep -q '^Package: wkhtmltopdf$'; then
+        case " $chosen" in
+            *" wkhtmltopdf "*) ;;
+            *) fail "apt install wkhtmltopdf: the system has its own, but apt would install: $chosen" ;;
+        esac
+        case "$chosen" in *marqius-wkhtmltopdf-names*) fail "apt install wkhtmltopdf would take marqius-wkhtmltopdf-names over the system's own" ;; esac
+        pass "apt install wkhtmltopdf: the system's own wkhtmltopdf, not marqius-wkhtmltopdf-names"
+        return 0
+    fi
+    su - admin -c "sudo apt-get install -y -q wkhtmltopdf" > /tmp/wkhtmltopdf-package.log 2>&1 \
+        || { tail -5 /tmp/wkhtmltopdf-package.log; fail "apt install wkhtmltopdf"; }
+    dpkg -s marqius-wkhtmltopdf-names > /dev/null 2>&1 || fail "apt install wkhtmltopdf did not install marqius-wkhtmltopdf-names"
+    for name in wkhtmltopdf wkhtmltoimage; do
+        /usr/bin/$name -V 2>&1 | grep -q marqius || fail "/usr/bin/$name does not run marqius-wkhtmltopdf"
+    done
+    su - admin -c "sudo apt-get remove -y -q marqius-wkhtmltopdf-names" > /dev/null 2>&1 || fail "apt remove marqius-wkhtmltopdf-names"
+    for name in wkhtmltopdf wkhtmltoimage; do
+        [ ! -e /usr/bin/$name ] || fail "removing marqius-wkhtmltopdf-names left /usr/bin/$name"
+    done
+    dpkg -s marqius-wkhtmltopdf > /dev/null 2>&1 || fail "removing marqius-wkhtmltopdf-names removed marqius-wkhtmltopdf too"
+    pass "apt install wkhtmltopdf: marqius-wkhtmltopdf-names, /usr/bin/wkhtmltopdf and wkhtmltoimage run marqius; removing it leaves marqius-wkhtmltopdf"
+}
+
 case "$PHASE" in
     all)
         prepare
@@ -228,6 +257,7 @@ case "$PHASE" in
         check_lines
         names_lines
         undo_lines
+        wkhtmltopdf_package
         remove_lines
         ;;
     install)

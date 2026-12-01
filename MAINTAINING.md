@@ -3,7 +3,11 @@
 Nobody has to do anything at a release. Each hour, [the workflow](.github/workflows/packages.yml) asks marqius.com for its latest release. When that release is newer than the one these repositories serve, the workflow does the following, in order:
 
 1. Downloads the four builds and checks each against the checksum published beside it.
-2. Builds and signs six packages: `.deb`, `.rpm` and `.apk`, each for x86-64 and ARM64.
+2. Builds and signs eight packages: `.deb`, `.rpm` and `.apk`, each for x86-64 and ARM64, and
+   `marqius-wkhtmltopdf-names` (`package/names.yaml`), a `.deb` for each: the names `wkhtmltopdf`
+   and `wkhtmltoimage` in `/usr/bin`. It provides the virtual package `wkhtmltopdf`, so
+   `apt install wkhtmltopdf` picks it where the system's own archive has no wkhtmltopdf (Debian 13,
+   Ubuntu 26.04), as raspberry-noaa-v2's installer asks; where it has one, apt keeps choosing that.
 3. Rebuilds the repositories with the new packages and those of the four releases before.
 4. Tests on 13 systems, on both architectures, with the README's own lines run exactly as printed. It installs, updates from the release before, gives the program the wkhtmltopdf names, takes them away and removes it.
 5. Publishes the release (its packages and a signed `SHA256SUMS`) and then the repositories.
@@ -66,7 +70,7 @@ These throwaway keys are enough for every local test. The scripts need Docker, a
 | Script | What it does |
 |---|---|
 | `scripts/follow-release.py --site URL --out builds --always` | fetches and checks the latest builds |
-| `scripts/build-packages.sh VERSION builds packages` | the six packages |
+| `scripts/build-packages.sh VERSION builds packages` | the eight packages |
 | `scripts/make-repos.sh packages site https://packages.marqius.com` | the signed repositories |
 | `scripts/test-repos.sh site` | README's lines on all 13 systems, through a local stand-in for the real address |
 | `scripts/test-repos.sh --upgrade OLD NEW` | the update line, from one site to the next |

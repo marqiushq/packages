@@ -1,7 +1,8 @@
 #!/bin/sh
-# Builds the six packages of one marqius-wkhtmltopdf version from its published static builds:
+# Builds the eight packages of one marqius-wkhtmltopdf version from its published static builds:
 #
 #   .deb  amd64, arm64      .rpm  x86_64, aarch64      .apk  x86_64, aarch64
+#   and marqius-wkhtmltopdf-names (the names wkhtmltopdf and wkhtmltoimage), .deb amd64, arm64
 #
 #   scripts/build-packages.sh VERSION BUILDS OUT
 #
@@ -75,6 +76,22 @@ for arch in amd64 arm64; do
     done
 done
 
+# marqius-wkhtmltopdf-names (package/names.yaml), a .deb only: the names wkhtmltopdf and
+# wkhtmltoimage in /usr/bin, and "apt install wkhtmltopdf" where a system has none of its own
+{
+    printf 'marqius-wkhtmltopdf-names (%s-%s) stable; urgency=medium\n\n' "$version" "$revision"
+    printf '  * The names wkhtmltopdf and wkhtmltoimage for marqius-wkhtmltopdf %s.\n' "$version"
+    printf '    https://marqius.com/wkhtmltopdf/\n\n'
+    printf ' -- Simple AI LLC <hello@marqius.com>  %s\n' "$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')"
+} | gzip -9n > "$work/changelog-names.Debian.gz"
+for arch in amd64 arm64; do
+    sed -e "s|\${ARCH}|$arch|g" -e "s|\${VERSION}|$version|g" -e "s|\${REVISION}|$revision|g" \
+        -e "s|\${CHANGELOG}|/work/changelog-names.Debian.gz|g" "$here/package/names.yaml" > "$work/names-$arch.yaml"
+    if grep -n '^[^#]*\${' "$work/names-$arch.yaml" >&2; then echo "a value above was not filled in" >&2; exit 1; fi
+    docker run --rm --user "$(id -u):$(id -g)" \
+        -v "$here:/src:ro" -v "$work:/work:ro" -v "$out:/out" -w /src \
+        "$NFPM_IMAGE" package --config "/work/names-$arch.yaml" --packager deb --target /out/ >/dev/null
+done
 # Alpine finds a package in its repository by <name>-<version>.apk, in a folder per architecture
 # (nfpm names it marqius-wkhtmltopdf_<version>_<arch>.apk; the version has no underscore)
 for apk in "$out"/marqius-wkhtmltopdf_*.apk; do

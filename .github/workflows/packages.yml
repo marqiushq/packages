@@ -2,7 +2,7 @@
 # proves that each release installs before anyone gets it:
 #
 #   every hour     when marqius.com has a release newer than the repositories serve, its four
-#                  downloads are checked against their published checksums; the six packages are
+#                  downloads are checked against their published checksums; the eight packages are
 #                  built and signed; the repositories are rebuilt with them and every release
 #                  before; README.md's lines, exactly as printed, install them on 13 systems, each
 #                  on x86-64 and on ARM64, and update the release before to them. Only then are the
@@ -157,7 +157,7 @@ jobs:
             gh release download "v$VERSION" --dir release
             (cd release && sha256sum --ignore-missing --quiet -c SHA256SUMS)
           fi
-      - name: Build and sign the six packages, and the release's SHA256SUMS
+      - name: Build and sign the eight packages, and the release's SHA256SUMS
         run: |
           mkdir -p packages release
           if [ -s release/SHA256SUMS ]; then
@@ -300,7 +300,7 @@ jobs:
             {
               echo "marqius-wkhtmltopdf $VERSION for apt, dnf and apk. To install or update it, follow the [README](https://github.com/$GITHUB_REPOSITORY#readme)."
               echo
-              echo "SHA256SUMS lists this release's four downloads on marqius.com and its six packages. It is signed with the package key (SHA256SUMS.asc) and with cosign (SHA256SUMS.sigstore.json), and each package and SHA256SUMS carries GitHub's build provenance; the README shows how to check them."
+              echo "SHA256SUMS lists this release's four downloads on marqius.com and its eight packages. It is signed with the package key (SHA256SUMS.asc) and with cosign (SHA256SUMS.sigstore.json), and each package and SHA256SUMS carries GitHub's build provenance; the README shows how to check them."
               echo
               echo "Installed and tested before publishing on Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04, Rocky Linux 9 and 10, Red Hat Enterprise Linux 9 (UBI), Fedora, Amazon Linux 2023 and Alpine 3.22, 3.23 and 3.24, on x86-64 and ARM64: [the run]($RUN_URL)."
             } > "$RUNNER_TEMP/notes.md"

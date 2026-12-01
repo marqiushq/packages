@@ -1,0 +1,56 @@
+# marqius-wkhtmltopdf-names, a .deb only: the names wkhtmltopdf and wkhtmltoimage in /usr/bin for
+# marqius-wkhtmltopdf, for programs that install the package wkhtmltopdf by name and run
+# /usr/bin/wkhtmltopdf or /usr/bin/wkhtmltoimage (raspberry-noaa-v2's installer and scripts, for
+# example). scripts/build-packages.sh fills in the ${...} values and runs nfpm on a copy.
+#
+# It provides the virtual package wkhtmltopdf, so on a system whose own archive has no wkhtmltopdf
+# (Debian 13, Ubuntu 26.04) "apt install wkhtmltopdf" picks it. Where the archive has a wkhtmltopdf
+# of its own (Debian 12, Ubuntu 22.04 and 24.04), apt keeps choosing that one: a real package comes
+# before a virtual one. marqius-wkhtmltopdf itself still takes no name, so nothing changes for those
+# who installed it before; this package is installed only when asked for. It conflicts with and
+# replaces a wkhtmltopdf package, whose /usr/bin names it would take.
+name: marqius-wkhtmltopdf-names
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+release: ${REVISION}
+section: utils
+priority: optional
+maintainer: Simple AI LLC <hello@marqius.com>
+vendor: Simple AI LLC
+homepage: https://marqius.com/wkhtmltopdf/
+license: LicenseRef-marqius-wkhtmltopdf
+description: |-
+  The names wkhtmltopdf and wkhtmltoimage for marqius-wkhtmltopdf
+  Puts wkhtmltopdf and wkhtmltoimage in /usr/bin, both running
+  marqius-wkhtmltopdf, for programs that install the package wkhtmltopdf or
+  run /usr/bin/wkhtmltopdf. Where the system has no wkhtmltopdf of its own,
+  "apt install wkhtmltopdf" installs this package.
+
+depends:
+  - marqius-wkhtmltopdf (= ${VERSION}-${REVISION})
+provides:
+  - wkhtmltopdf
+conflicts:
+  - wkhtmltopdf
+replaces:
+  - wkhtmltopdf
+
+contents:
+  - src: /usr/bin/marqius-wkhtmltopdf
+    dst: /usr/bin/wkhtmltopdf
+    type: symlink
+  - src: /usr/bin/marqius-wkhtmltopdf
+    dst: /usr/bin/wkhtmltoimage
+    type: symlink
+  - src: package/copyright
+    dst: /usr/share/doc/marqius-wkhtmltopdf-names/copyright
+    file_info:
+      mode: 0644
+  - src: ${CHANGELOG}
+    dst: /usr/share/doc/marqius-wkhtmltopdf-names/changelog.Debian.gz
+    file_info:
+      mode: 0644
+
+deb:
+  compression: xz
