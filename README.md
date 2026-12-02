@@ -111,6 +111,15 @@ sudo marqius-wkhtmltopdf install --undo
 
 On Alpine, as root, run the same lines without `sudo`.
 
+**Or let apt install it as wkhtmltopdf**, for programs whose installer asks apt for the package wkhtmltopdf, or that run `/usr/bin/wkhtmltopdf` or `/usr/bin/wkhtmltoimage`. On Debian 13 and Ubuntu 26.04, which have no wkhtmltopdf of their own, this installs marqius-wkhtmltopdf-names, which puts both names in `/usr/bin`:
+
+<!-- test: apt-wkhtmltopdf -->
+```bash
+sudo apt update && sudo apt install wkhtmltopdf
+```
+
+Where the system has a wkhtmltopdf of its own (Debian 12, Ubuntu 22.04 and 24.04), apt keeps installing that one. `sudo apt remove marqius-wkhtmltopdf-names` takes the names away again.
+
 ## Updates
 
 Every new release of marqius-wkhtmltopdf reaches these repositories within the hour, after it has been installed and tested on every system listed under [Tested on every release](#tested-on-every-release). Every earlier release stays in them, so a version you have pinned keeps installing. It updates with the rest of the system, or on its own:
@@ -137,7 +146,7 @@ Every package, and every repository index, is signed. apt, dnf and apk check the
 - **apt and dnf key:** `marqius.asc`, fingerprint `D42A F470 6C33 20A8 5512 F721 2408 F335 9788 FAB6`.
 - **Alpine key:** `marqius.rsa.pub`, whose SHA-256 is `cfb6f52cbf20f6f9067157cc9e8d864ec42680eca920eb288aa6e4f595aba73f`.
 
-Each release on the [releases page](https://github.com/marqiushq/packages/releases) lists every file of it in one `SHA256SUMS`: the four downloads on marqius.com and the six packages. The file is signed in two ways. Download it and its signatures:
+Each release on the [releases page](https://github.com/marqiushq/packages/releases) lists every file of it in one `SHA256SUMS`: the four downloads on marqius.com and the eight packages. The file is signed in two ways. Download it and its signatures:
 
 <!-- test: sums-get -->
 ```bash

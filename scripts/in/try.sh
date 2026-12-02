@@ -236,8 +236,8 @@ wkhtmltopdf_package() {
         pass "apt install wkhtmltopdf: the system's own wkhtmltopdf, not marqius-wkhtmltopdf-names"
         return 0
     fi
-    su - admin -c "sudo apt-get install -y -q wkhtmltopdf" > /tmp/wkhtmltopdf-package.log 2>&1 \
-        || { tail -5 /tmp/wkhtmltopdf-package.log; fail "apt install wkhtmltopdf"; }
+    run apt-wkhtmltopdf > /tmp/wkhtmltopdf-package.log 2>&1 \
+        || { tail -5 /tmp/wkhtmltopdf-package.log; fail "README apt-wkhtmltopdf"; }
     dpkg -s marqius-wkhtmltopdf-names > /dev/null 2>&1 || fail "apt install wkhtmltopdf did not install marqius-wkhtmltopdf-names"
     for name in wkhtmltopdf wkhtmltoimage; do
         /usr/bin/$name -V 2>&1 | grep -q marqius || fail "/usr/bin/$name does not run marqius-wkhtmltopdf"
