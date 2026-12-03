@@ -30,8 +30,11 @@ for v in $older; do
     work="$(mktemp -d)"
     gh release download "v$v" --dir "$work" --pattern 'marqius-wkhtmltopdf*' --pattern 'SHA256SUMS'
     (cd "$work" && sha256sum --ignore-missing --quiet -c SHA256SUMS)
+    # every package its SHA256SUMS lists: six up to 0.12.18, eight from 0.12.19 (with
+    # marqius-wkhtmltopdf-names)
     n="$(ls "$work" | grep -cE '\.(deb|rpm|apk)$')"
-    [ "$n" = 6 ] || { echo "release v$v has $n packages, not 6" >&2; exit 1; }
+    listed="$(grep -cE '\.(deb|rpm|apk)$' "$work/SHA256SUMS")"
+    [ "$n" = "$listed" ] && [ "$n" -ge 6 ] || { echo "release v$v has $n packages; its SHA256SUMS lists $listed" >&2; exit 1; }
     mv "$work"/*.deb "$work"/*.rpm "$work"/*.apk "$dir/"
     rm -rf "$work"
     used=$((used + size)); kept=$((kept + 1))
