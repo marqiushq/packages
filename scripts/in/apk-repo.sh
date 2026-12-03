@@ -15,6 +15,9 @@ for arch in x86_64 aarch64; do
     (
         cd "$arch"
         apk index --quiet --no-warnings --description "marqius-wkhtmltopdf" -o APKINDEX.tar.gz -- *.apk
+        if ls marqius-pdftoepub-*.apk >/dev/null 2>&1; then
+            tar -xzOf APKINDEX.tar.gz APKINDEX | grep -qx 'P:marqius-pdftoepub' || { echo "no marqius-pdftoepub in the $arch index" >&2; exit 1; }
+        fi
         abuild-sign -q -k /keys/apk.rsa -p "$APK_KEY_NAME" APKINDEX.tar.gz
     )
 done

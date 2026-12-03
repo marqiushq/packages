@@ -6,4 +6,6 @@
 /release/
 /site/
 /site-before/
+/pdftoepub-packages/
+/pdftoepub-release/
 __pycache__/

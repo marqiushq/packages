@@ -4,7 +4,9 @@
 #
 #   scripts/make-repos.sh POOL SITE BASE_URL
 #
-# POOL holds every package to serve, of every version kept, as build-packages.sh named them.
+# POOL holds every package to serve, of every version kept, as build-packages.sh named them, and
+# those of Marqius PDF to EPUB (marqius-pdftoepub) as build-pdftoepub.sh named them. Both are served
+# from the same folders, in the same indexes, signed with the same keys.
 # BASE_URL is the address SITE will be served at, for example https://packages.marqius.com
 # The keys are named as for build-packages.sh: MARQIUS_GPG_PRIVATE, MARQIUS_APK_PRIVATE and
 # MARQIUS_APK_KEY_NAME.
@@ -14,12 +16,15 @@
 #   apt/dists/stable/                          InRelease, Release, Release.gpg, Packages
 #   apt/pool/main/m/marqius-wkhtmltopdf/       the .deb files
 #   apt/pool/main/m/marqius-wkhtmltopdf-names/ the names package's .deb files (from 0.12.19)
+#   apt/pool/main/m/marqius-pdftoepub/         Marqius PDF to EPUB's .deb files, when POOL has them
 #   rpm/marqius.repo                           dnf's repository file
 #   rpm/repodata/                              repomd.xml, signed as repomd.xml.asc
 #   rpm/packages/                              the .rpm files, each signed
 #   alpine/<key name>                          the Alpine public key
 #   alpine/x86_64/, alpine/aarch64/            APKINDEX.tar.gz, signed, and the .apk files
-#   VERSION                                    the newest version served
+#   VERSION                                    the newest version of marqius-wkhtmltopdf served
+#   VERSION-pdftoepub                          the newest version of Marqius PDF to EPUB served, as
+#                                              tagged (0.1.0-beta.1), when POOL has it
 #   KEYS                                       the keys' fingerprints, for the README and the page
 set -eu
 
@@ -53,6 +58,22 @@ for apk in "$pool"/marqius-wkhtmltopdf-*.apk; do
     arch="${name%.apk}"; arch="${arch##*.}"
     cp "$apk" "$site/alpine/$arch/${name%.$arch.apk}.apk"
 done
+# Marqius PDF to EPUB (scripts/build-pdftoepub.sh), beside it; apt-rpm-repos.sh writes its VERSION-pdftoepub
+for deb in "$pool"/marqius-pdftoepub_*.deb; do
+    [ -e "$deb" ] || continue
+    mkdir -p "$site/apt/pool/main/m/marqius-pdftoepub"
+    cp "$deb" "$site/apt/pool/main/m/marqius-pdftoepub/"
+done
+for rpm in "$pool"/marqius-pdftoepub-*.rpm; do
+    [ -e "$rpm" ] || continue
+    cp "$rpm" "$site/rpm/packages/"
+done
+for apk in "$pool"/marqius-pdftoepub-*.apk; do
+    [ -e "$apk" ] || continue
+    name="${apk##*/}"                       # marqius-pdftoepub-0.1.0_beta1-r1.x86_64.apk
+    arch="${name%.apk}"; arch="${arch##*.}"
+    cp "$apk" "$site/alpine/$arch/${name%.$arch.apk}.apk"
+done
 ls "$pool"/marqius-wkhtmltopdf_*.deb | sed 's/.*_\([0-9.]*\)-[0-9]*_[a-z0-9]*\.deb$/\1/' | sort -t. -k1,1n -k2,2n -k3,3n -k4,4n | tail -1 > "$site/VERSION"
 
 keys="$(mktemp -d "${TMPDIR:-/tmp}/marqius-keys.XXXXXX")"
@@ -68,4 +89,6 @@ docker run --rm -e BASE_URL="$base_url" \
 docker run --rm -e APK_KEY_NAME="$MARQIUS_APK_KEY_NAME" \
     -v "$here/scripts:/scripts:ro" -v "$keys:/keys:ro" -v "$site:/site" \
     marqius-packages-apk-tools sh -c "sh /scripts/in/apk-repo.sh && chown -R $owner /site"
-echo "$site: marqius-wkhtmltopdf $(cat "$site/VERSION") and $(find "$site" -name '*.deb' -o -name '*.rpm' -o -name '*.apk' | wc -l | tr -d ' ') packages, signed, for $base_url"
+pdftoepub=""
+if [ -s "$site/VERSION-pdftoepub" ]; then pdftoepub=", marqius-pdftoepub $(cat "$site/VERSION-pdftoepub")"; fi
+echo "$site: marqius-wkhtmltopdf $(cat "$site/VERSION")$pdftoepub and $(find "$site" -name '*.deb' -o -name '*.rpm' -o -name '*.apk' | wc -l | tr -d ' ') packages, signed, for $base_url"

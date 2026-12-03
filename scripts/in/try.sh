@@ -5,7 +5,10 @@
 #   FAMILY   apt, dnf or apk
 #   EXPECT   the version that must be installed
 #   BASE_URL the repositories' address, as the README prints it
-#   PHASE    all (the default): install, check, names, names taken away, remove
+#   EXPECT_PDFTOEPUB  the version of Marqius PDF to EPUB the site serves (VERSION-pdftoepub), or
+#            empty when it serves none
+#   PHASE    all (the default): install, check, names, names taken away, Marqius PDF to EPUB
+#            (when EXPECT_PDFTOEPUB names its version), remove
 #            install: install and give it the names (the first half of an update test)
 #            update: README's update line, once the site holds a newer release
 #            refuse: README's install lines must fail (a repository signed with another key,
@@ -21,6 +24,7 @@ FAMILY="${FAMILY:?}"
 EXPECT="${EXPECT:?}"
 BASE_URL="${BASE_URL:?}"
 PHASE="${PHASE:-all}"
+EXPECT_PDFTOEPUB="${EXPECT_PDFTOEPUB:-}"
 pass() { echo "ok   $*"; }
 fail() { echo "FAIL $*"; exit 1; }
 
@@ -250,6 +254,55 @@ wkhtmltopdf_package() {
     pass "apt install wkhtmltopdf: marqius-wkhtmltopdf-names, /usr/bin/wkhtmltopdf and wkhtmltoimage run marqius; removing it leaves marqius-wkhtmltopdf"
 }
 
+# Marqius PDF to EPUB (the package marqius-pdftoepub, the command pdftoepub), from the repository
+# README's lines have set up: installed as the README's pdftoepub-FAMILY block prints it, run, and
+# removed again, which leaves marqius-wkhtmltopdf as it was
+pdftoepub_lines() {
+    [ -n "$EXPECT_PDFTOEPUB" ] || return 0
+    block="/blocks/pdftoepub-$FAMILY"
+    [ -f "$block" ] || fail "README.md has no block pdftoepub-$FAMILY"
+    if [ "$FAMILY" = apk ]; then
+        HOME=/root /usr/local/sbin/runblock "$block" > /tmp/pdftoepub.log 2>&1
+    else
+        su - admin -c "/usr/local/sbin/runblock $block" > /tmp/pdftoepub.log 2>&1
+    fi || { tail -5 /tmp/pdftoepub.log; fail "marqius-pdftoepub: $(cat "$block")"; }
+    pass "marqius-pdftoepub installed with: $(cat "$block")"
+    at="$(as_user 'readlink -f "$(command -v pdftoepub)"')"
+    [ "$at" = /usr/bin/pdftoepub ] || fail "pdftoepub found as '$at', not /usr/bin/pdftoepub"
+    case "$FAMILY" in
+        apt) files="$(dpkg -L marqius-pdftoepub)"
+             deps="$(dpkg-query -W -f '${Depends}${Pre-Depends}' marqius-pdftoepub)" ;;
+        dnf) files="$(rpm -ql marqius-pdftoepub)"
+             deps="$(rpm -qR marqius-pdftoepub | grep -v '^rpmlib(' | tr '\n' ' ')" ;;
+        apk) files="$(apk info -qL marqius-pdftoepub | sed 's|^|/|')"
+             deps="$(apk info -qR marqius-pdftoepub 2>/dev/null | tr '\n' ' ' | tr -s ' ')" ;;
+    esac
+    onpath="$(echo "$files" | grep -E '/s?bin/' | tr '\n' ' ')"
+    [ "$onpath" = "/usr/bin/pdftoepub " ] || fail "marqius-pdftoepub puts on PATH: $onpath"
+    [ -z "${deps# }" ] || fail "marqius-pdftoepub depends on: $deps"
+    said="$(as_user 'pdftoepub --version' 2>&1 | head -n 1)"
+    [ "$said" = "marqius-pdftoepub $EXPECT_PDFTOEPUB" ] \
+        || fail "pdftoepub --version says '$said', not marqius-pdftoepub $EXPECT_PDFTOEPUB"
+    pass "pdftoepub --version: $said, at /usr/bin/pdftoepub, depending on nothing"
+    case "$FAMILY" in
+        apt) apt-cache policy marqius-pdftoepub | grep -q "$BASE_URL/apt stable/main" || fail "marqius-pdftoepub not from the repository" ;;
+        dnf) key_id() { rpm -q --qf '%{SIGPGP:pgpsig}%{RSAHEADER:pgpsig}\n' "$1" | sed -n 's/.*Key ID \([0-9a-fA-F]*\).*/\1/p' | head -n 1; }
+             k="$(key_id marqius-pdftoepub)"
+             [ -n "$k" ] && [ "$k" = "$(key_id marqius-wkhtmltopdf)" ] \
+                 || fail "marqius-pdftoepub is not signed with marqius-wkhtmltopdf's key (key ID '$k')" ;;
+        apk) apk policy marqius-pdftoepub 2>/dev/null | grep -q "$BASE_URL/alpine" || fail "marqius-pdftoepub not from the repository" ;;
+    esac
+    pass "marqius-pdftoepub came signed from the same repository and key as marqius-wkhtmltopdf"
+    case "$FAMILY" in
+        apt) su - admin -c "sudo apt-get remove -y -q marqius-pdftoepub" ;;
+        dnf) su - admin -c "sudo dnf remove -y -q marqius-pdftoepub" ;;
+        apk) apk del -q marqius-pdftoepub ;;
+    esac > /dev/null 2>&1 || fail "could not remove marqius-pdftoepub"
+    [ ! -e /usr/bin/pdftoepub ] || fail "removing marqius-pdftoepub left /usr/bin/pdftoepub"
+    [ -x /usr/bin/marqius-wkhtmltopdf ] || fail "removing marqius-pdftoepub took marqius-wkhtmltopdf with it"
+    pass "marqius-pdftoepub removed again; marqius-wkhtmltopdf stays"
+}
+
 case "$PHASE" in
     all)
         prepare
@@ -258,6 +311,7 @@ case "$PHASE" in
         names_lines
         undo_lines
         wkhtmltopdf_package
+        pdftoepub_lines
         remove_lines
         ;;
     install)

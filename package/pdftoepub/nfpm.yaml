@@ -1,0 +1,71 @@
+# Marqius PDF to EPUB as a .deb, an .rpm and an Alpine .apk, made from the release's static
+# Linux programs. scripts/build-pdftoepub.sh writes the ${...} values into a copy of this file
+# and runs nfpm on it once per format and architecture.
+#
+# It installs /usr/bin/pdftoepub and nothing else on PATH. The program is static, so the
+# packages depend on nothing. The version is each format's own form of the release's:
+# 0.1.0-beta.1 is 0.1.0~beta.1 for Debian and RPM and 0.1.0_beta1 for Alpine, so that the full
+# release 0.1.0 sorts after it (version_schema none: nfpm keeps the version as given).
+name: marqius-pdftoepub
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: none
+release: ${REVISION}
+mtime: ${MTIME}
+section: text
+priority: optional
+maintainer: Simple AI LLC <hello@marqius.com>
+vendor: Simple AI LLC
+homepage: https://marqius.com/pdf-to-epub/
+license: LicenseRef-Marqius-Preview
+# the first line is the summary: build-pdftoepub.sh leaves it out of the .rpm's description
+# (rpm.summary holds it) and gives the .apk the summary alone
+description: |-
+  Turn print PDFs into reflowable EPUB 3, HTML or Markdown
+  Marqius PDF to EPUB: turns the PDFs books were printed from back into
+  reflowable EPUB 3, HTML or Markdown, with chapters, notes and the
+  printed page numbers kept.
+
+contents:
+  - src: ${BUILD}
+    dst: /usr/bin/pdftoepub
+    file_info:
+      mode: 0755
+  - src: package/pdftoepub/copyright
+    dst: /usr/share/doc/marqius-pdftoepub/copyright
+    packager: deb
+    file_info:
+      mode: 0644
+  - src: ${CHANGELOG}
+    dst: /usr/share/doc/marqius-pdftoepub/changelog.Debian.gz
+    packager: deb
+    file_info:
+      mode: 0644
+  - src: package/pdftoepub/copyright
+    dst: /usr/share/licenses/marqius-pdftoepub/LICENSE
+    type: license
+    packager: rpm
+    file_info:
+      mode: 0644
+  - src: package/pdftoepub/copyright
+    dst: /usr/share/licenses/marqius-pdftoepub/LICENSE
+    packager: apk
+    file_info:
+      mode: 0644
+
+deb:
+  compression: xz
+
+# the .rpm is signed afterwards with rpmsign (scripts/in/sign-rpms.sh), as marqius-wkhtmltopdf's is
+rpm:
+  summary: Turn print PDFs into reflowable EPUB 3, HTML or Markdown
+  packager: Simple AI LLC <hello@marqius.com>
+  buildhost: marqius-packages
+  compression: xz
+
+# key_name is the public key's file name in /etc/apk/keys without ".rsa.pub", which nfpm adds
+apk:
+  signature:
+    key_file: ${APK_KEY_FILE}
+    key_name: ${APK_KEY_NAME}

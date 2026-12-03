@@ -17,6 +17,10 @@
 # VERSION file). One log per system and architecture goes to RESULTS (default: a new folder).
 # The exit status is 0 only when every system passed.
 #
+# Where the site also serves Marqius PDF to EPUB (its VERSION-pdftoepub file), each system also
+# installs marqius-pdftoepub from it, and pdftoepub --version must name that version
+# (EXPECT_PDFTOEPUB, default: the site's VERSION-pdftoepub; set and empty, it is not tried).
+#
 # The images come from their makers' own registries, or from Amazon's public mirror of Docker's
 # official images (else Google's: the same images, the same digests), never from Docker Hub, whose
 # pull limit is shared by everything on a machine. Each is pinned by the digest of its build for
@@ -110,7 +114,8 @@ if [ "${1:-}" = --one ]; then
         $limit docker exec -e FAMILY="$family" -e EXPECT="$UPGRADE_FROM" -e PHASE=install -e BASE_URL="$BASE_URL" "$name" sh /s/try.sh > "$log" 2>&1 || true
         exit 0
     fi
-    $limit docker run --rm "$@" -e FAMILY="$family" -e EXPECT="$EXPECT" -e PHASE="${PHASE:-all}" -e BASE_URL="$BASE_URL" "$ref" sh /s/try.sh > "$log" 2>&1 || true
+    $limit docker run --rm "$@" -e FAMILY="$family" -e EXPECT="$EXPECT" -e EXPECT_PDFTOEPUB="${EXPECT_PDFTOEPUB:-}" \
+        -e PHASE="${PHASE:-all}" -e BASE_URL="$BASE_URL" "$ref" sh /s/try.sh > "$log" 2>&1 || true
     echo "seconds $(( $(date +%s) - start ))" >> "$log"
     exit 0
 fi
@@ -140,10 +145,18 @@ export BLOCKS
 
 if [ "$mode" = live ]; then
     EXPECT="${EXPECT:-$(curl -fsSL "$BASE_URL/VERSION")}"
+    EXPECT_PDFTOEPUB="${EXPECT_PDFTOEPUB-$(curl -fsSL "$BASE_URL/VERSION-pdftoepub" 2>/dev/null || true)}"
 else
     EXPECT="${EXPECT:-$(cat "$site/VERSION")}"
+    EXPECT_PDFTOEPUB="${EXPECT_PDFTOEPUB-$(cat "$site/VERSION-pdftoepub" 2>/dev/null || true)}"
 fi
-export EXPECT
+case "$EXPECT_PDFTOEPUB" in
+    '') ;;
+    [!0-9]*|*[!0-9A-Za-z.-]*) echo "not a version of Marqius PDF to EPUB: $EXPECT_PDFTOEPUB" >&2; exit 2 ;;
+esac
+# it is tried in a whole run only: not in the update test, nor where the lines must refuse
+if [ "$mode" = upgrade ] || [ "${PHASE:-all}" != all ]; then EXPECT_PDFTOEPUB=""; fi
+export EXPECT EXPECT_PDFTOEPUB
 
 # ---- the images. On a machine of its own (GitHub's: one architecture a job) each is pulled by
 # name, once, and used as it is. On a shared machine each is pinned by the digest of its build for
@@ -228,7 +241,7 @@ fi
 pairs="$RESULTS/pairs"
 : > "$pairs"
 for s in $systems; do for p in $PLATFORMS; do echo "$s $p" >> "$pairs"; done; done
-echo "testing $(wc -l < "$pairs" | tr -d ' ') system and architecture pairs ($mode, marqius-wkhtmltopdf $EXPECT${old:+ after $(cat "$old/VERSION")}), logs in $RESULTS"
+echo "testing $(wc -l < "$pairs" | tr -d ' ') system and architecture pairs ($mode, marqius-wkhtmltopdf $EXPECT${old:+ after $(cat "$old/VERSION")}${EXPECT_PDFTOEPUB:+, marqius-pdftoepub $EXPECT_PDFTOEPUB}), logs in $RESULTS"
 
 if [ "$mode" = upgrade ]; then
     UPGRADE_FROM="$(cat "$old/VERSION")"; export UPGRADE_FROM

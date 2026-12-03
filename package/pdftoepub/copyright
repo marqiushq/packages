@@ -1,0 +1,41 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: marqius-pdftoepub
+Upstream-Contact: Simple AI LLC <hello@marqius.com>
+Source: https://marqius.com/pdf-to-epub/
+
+Files: *
+Copyright: 2026 Simple AI LLC
+License: LicenseRef-Marqius-Preview
+ Marqius PDF to EPUB: Preview Licence
+ .
+ Copyright © 2026 Simple AI LLC. All rights reserved.
+ .
+ Marqius PDF to EPUB ("the program") is licensed, not sold. By installing
+ or running it you agree to these terms.
+ .
+ 1. Evaluation. You may install the program on any number of computers
+ and convert up to five books on each to evaluate it. Evaluation copies
+ are for evaluation only and may not be sold or distributed.
+ .
+ 2. Book licences. A book licence issued by Simple AI LLC lets you
+ convert the book it names, in any format and as often as you like, and
+ to sell and distribute the e-books made from it. A book is one PDF file,
+ named in the licence by its SHA-256 checksum. Plans and prices:
+ https://marqius.com/licence/marqius-pdftoepub.
+ .
+ 3. Restrictions. You may not reverse engineer, decompile or disassemble
+ the program, remove or alter its evaluation pages or licence checks, or
+ redistribute the program except unchanged, inside the packages Simple AI
+ LLC publishes.
+ .
+ 4. Your content. The program runs on your computer and sends none of
+ your content to Simple AI LLC. You keep all rights in your books.
+ .
+ 5. Preview. This is a preview release. It is provided "as is", without
+ warranty of any kind. Simple AI LLC's total liability is limited to the
+ fees you paid for the licence concerned.
+ .
+ 6. Law. These terms are governed by the laws of the State of New Mexico,
+ USA.
+ .
+ Contact: hello@marqius.com

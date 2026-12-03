@@ -8,10 +8,29 @@ Nobody has to do anything at a release. Each hour, [the workflow](.github/workfl
    and `wkhtmltoimage` in `/usr/bin`. It provides the virtual package `wkhtmltopdf`, so
    `apt install wkhtmltopdf` picks it where the system's own archive has no wkhtmltopdf (Debian 13,
    Ubuntu 26.04), as raspberry-noaa-v2's installer asks; where it has one, apt keeps choosing that.
-3. Rebuilds the repositories with the new packages and those of the four releases before.
+3. Rebuilds the repositories with the new packages and those of the four releases before, and with the release of Marqius PDF to EPUB they serve (below), unchanged.
 4. Tests on 13 systems, on both architectures, with the README's own lines run exactly as printed. It installs, updates from the release before, gives the program the wkhtmltopdf names, takes them away and removes it.
 5. Publishes the release (its packages and a signed `SHA256SUMS`) and then the repositories.
 6. Tests the published repositories again, the Dockerfile lines included. If a line fails, it opens an issue.
+
+## Marqius PDF to EPUB
+
+The same repositories serve a second program, Marqius PDF to EPUB: the package `marqius-pdftoepub`, which installs `/usr/bin/pdftoepub` and depends on nothing. Its packages sit beside marqius-wkhtmltopdf's: `apt/pool/main/m/marqius-pdftoepub/`, `rpm/packages/` and `alpine/<arch>/`, in the same indexes, signed with the same keys. `VERSION` still names marqius-wkhtmltopdf's newest version; `VERSION-pdftoepub` names Marqius PDF to EPUB's, as tagged.
+
+**To publish a release of it**, run the workflow by hand with `pdftoepub_tag` set to the tag of [its release](https://github.com/marqiushq/marqius-pdftoepub/releases), first as a rehearsal:
+
+```bash
+gh workflow run packages.yml --repo marqiushq/packages -f pdftoepub_tag=v0.1.0-beta.1 -f dry_run=true
+gh workflow run packages.yml --repo marqiushq/packages -f pdftoepub_tag=v0.1.0-beta.1
+```
+
+The run downloads that release's two Linux programs and uses them only if they match its `SHA256SUMS` and their build provenance names marqiushq/marqius-pdftoepub's release workflow. It builds the six packages (`scripts/build-pdftoepub.sh`) and signs them as marqius-wkhtmltopdf's are, rebuilds the repositories, and runs every test above, a `pdftoepub --version` on each of the 13 systems and both architectures included. Only then does it publish this repository's release `pdftoepub-<tag>` (the packages and a signed `SHA256SUMS`, as for marqius-wkhtmltopdf; a pre-release when the tag has a hyphen, and never marked Latest, because the README's `SHA256SUMS` lines read the latest release) and then the repositories.
+
+**Only the newest is served.** Every later run, the hourly run that publishes a new marqius-wkhtmltopdf included, downloads the packages of the newest `pdftoepub-v*` release (by version: a preview sorts before its full release), checks them against its `SHA256SUMS` and serves them again, byte for byte (`scripts/pdftoepub-newest.sh`). Earlier releases of it leave the repositories when a newer one is published, and their packages stay downloadable from their releases here. Its six packages (about 95 MB) are never left out for room: the earlier marqius-wkhtmltopdf releases get the room that remains after them. Runs that publish nothing (pull requests, changes to main, rehearsals) build its newest release again with their throwaway keys, so every change is tested with it.
+
+- If a run by hand shows as cancelled, a newer run took its place in the queue; run it again.
+- A run with the same tag completes a release of it that an earlier run left unfinished. Until then, a run that publishes stops if the newest `pdftoepub-v*` release has packages missing (the site never served it).
+- `package/pdftoepub/nfpm.yaml` is its package definition, and `package/pdftoepub/copyright` carries its licence: the Preview Licence in [its repository](https://github.com/marqiushq/marqius-pdftoepub/blob/main/LICENSE.md). When that licence changes, change this copy with it.
 
 ## Switching publishing on and off
 
@@ -71,7 +90,9 @@ These throwaway keys are enough for every local test. The scripts need Docker, a
 |---|---|
 | `scripts/follow-release.py --site URL --out builds --always` | fetches and checks the latest builds |
 | `scripts/build-packages.sh VERSION builds packages` | the eight packages |
-| `scripts/make-repos.sh packages site https://packages.marqius.com` | the signed repositories |
+| `scripts/build-pdftoepub.sh v0.1.0-beta.1 pdftoepub` | Marqius PDF to EPUB's six packages and its `SHA256SUMS` |
+| `scripts/pdftoepub-newest.sh DIR` | the packages of the newest release of it published here |
+| `scripts/make-repos.sh packages site https://packages.marqius.com` | the signed repositories (put Marqius PDF to EPUB's packages in the same folder) |
 | `scripts/test-repos.sh site` | README's lines on all 13 systems, through a local stand-in for the real address |
 | `scripts/test-repos.sh --upgrade OLD NEW` | the update line, from one site to the next |
 | `PHASE=refuse scripts/test-repos.sh SITE` | the install lines must fail on a tampered site |

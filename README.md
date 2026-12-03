@@ -120,6 +120,31 @@ sudo apt update && sudo apt install wkhtmltopdf
 
 Where the system has a wkhtmltopdf of its own (Debian 12, Ubuntu 22.04 and 24.04), apt keeps installing that one. `sudo apt remove marqius-wkhtmltopdf-names` takes the names away again.
 
+## Marqius PDF to EPUB
+
+The same repositories also serve Marqius PDF to EPUB, a preview: it turns the PDFs books were printed from back into reflowable EPUB 3, HTML or Markdown, with chapters, notes and the printed page numbers kept. Once the repository is set up as above, install it on Debian and Ubuntu:
+
+<!-- test: pdftoepub-apt -->
+```bash
+sudo apt update && sudo apt install marqius-pdftoepub
+```
+
+On Rocky Linux, Red Hat Enterprise Linux, Fedora and Amazon Linux:
+
+<!-- test: pdftoepub-dnf -->
+```bash
+sudo dnf install marqius-pdftoepub
+```
+
+On Alpine, as root:
+
+<!-- test: pdftoepub-apk -->
+```sh
+apk add marqius-pdftoepub
+```
+
+It runs as `pdftoepub`, and `pdftoepub --version` shows the version installed. It updates with the rest of the system; `sudo apt remove marqius-pdftoepub` (or `sudo dnf remove`, `apk del`) removes it. [Its licence](https://marqius.com/licence/marqius-pdftoepub).
+
 ## Updates
 
 Every new release of marqius-wkhtmltopdf reaches these repositories within the hour, after it has been installed and tested on every system listed under [Tested on every release](#tested-on-every-release). Every earlier release stays in them, so a version you have pinned keeps installing. It updates with the rest of the system, or on its own:

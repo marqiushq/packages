@@ -11,6 +11,15 @@
 #                  tested again with every line of the README, Dockerfile lines included.
 #                  Every package and SHA256SUMS also gets GitHub's build provenance
 #   by hand        Actions > Packages > Run workflow: the same, now
+#   by hand, with pdftoepub_tag
+#                  Marqius PDF to EPUB (marqius-pdftoepub): the release of marqiushq/marqius-pdftoepub
+#                  with that tag, its two Linux programs checked against its SHA256SUMS and their
+#                  build provenance, becomes six packages (scripts/build-pdftoepub.sh), signed with
+#                  the same keys; the repositories are rebuilt with them beside marqius-wkhtmltopdf,
+#                  tested as above and published, with this repository's release pdftoepub-<tag>,
+#                  in place of the release of it served before. Every later run serves the
+#                  newest one again, byte for byte (scripts/pdftoepub-newest.sh); earlier ones stay
+#                  downloadable from their releases here. With dry_run, it is a rehearsal
 #   on a change    to main, or in a pull request: the same build and tests with throwaway keys;
 #                  nothing is published
 #
@@ -32,6 +41,10 @@ on:
         description: "Rehearsal: build the latest release's packages with throwaway keys and run the README's lines on 13 systems, even if the repositories serve it; publish nothing"
         type: boolean
         default: false
+      pdftoepub_tag:
+        description: "Marqius PDF to EPUB: the tag of the marqiushq/marqius-pdftoepub release to add to the repositories, such as v0.1.0-beta.1 (empty: none)"
+        type: string
+        default: ""
   push:
     branches: [main]
   pull_request:
@@ -55,13 +68,25 @@ jobs:
       version: ${{ steps.follow.outputs.version }}
       build: ${{ steps.decide.outputs.build }}
       publish: ${{ steps.decide.outputs.publish }}
+      pdftoepub_tag: ${{ steps.pdftoepub.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: pdftoepub
+        name: The release of Marqius PDF to EPUB asked for, if any
+        if: github.event_name == 'workflow_dispatch' && inputs.pdftoepub_tag != ''
+        env:
+          TAG: ${{ inputs.pdftoepub_tag }}
+        run: |
+          if ! printf '%s\n' "$TAG" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?'; then
+            echo "::error::not a release tag of marqiushq/marqius-pdftoepub: $TAG (such as v0.1.0-beta.1)"; exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - id: follow
         name: Compare marqius.com's latest release with what the repositories serve
         if: github.event_name != 'schedule' || vars.PUBLISHING == 'on'
         env:
-          ALWAYS: ${{ (github.event_name == 'push' || github.event_name == 'pull_request' || vars.PUBLISHING != 'on' || inputs.dry_run) && '--always' || '' }}
+          # with a release of Marqius PDF to EPUB the site is rebuilt, so the builds are fetched
+          ALWAYS: ${{ (github.event_name == 'push' || github.event_name == 'pull_request' || vars.PUBLISHING != 'on' || inputs.dry_run || steps.pdftoepub.outputs.tag != '') && '--always' || '' }}
         run: python3 scripts/follow-release.py --site "$BASE_URL" --out builds $ALWAYS
       - id: decide
         name: Build and test, then publish only a new release, only from main, only when switched on
@@ -69,18 +94,20 @@ jobs:
           NEW: ${{ steps.follow.outputs.new }}
           PUBLISHING: ${{ vars.PUBLISHING }}
           DRY_RUN: ${{ inputs.dry_run }}
+          PDFTOEPUB_TAG: ${{ steps.pdftoepub.outputs.tag }}
         run: |
           build=false; publish=false
           case "$GITHUB_EVENT_NAME" in
             push|pull_request) build=true ;;
             schedule) if [ "$NEW" = true ]; then build=true; fi ;;
-            workflow_dispatch) if [ "$NEW" = true ] || [ "$PUBLISHING" != on ] || [ "$DRY_RUN" = true ]; then build=true; fi ;;
+            workflow_dispatch) if [ "$NEW" = true ] || [ "$PUBLISHING" != on ] || [ "$DRY_RUN" = true ] || [ -n "$PDFTOEPUB_TAG" ]; then build=true; fi ;;
           esac
-          if [ "$build" = true ] && [ "$NEW" = true ] && [ "$GITHUB_REF" = refs/heads/main ] \
+          if [ "$build" = true ] && { [ "$NEW" = true ] || [ -n "$PDFTOEPUB_TAG" ]; } && [ "$GITHUB_REF" = refs/heads/main ] \
              && [ "$PUBLISHING" = on ] && [ "$DRY_RUN" != true ] \
              && { [ "$GITHUB_EVENT_NAME" = schedule ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; }; then
             publish=true
           fi
+          if [ -n "$PDFTOEPUB_TAG" ]; then echo "Marqius PDF to EPUB $PDFTOEPUB_TAG: built and tested beside marqius-wkhtmltopdf"; fi
           if [ "$DRY_RUN" = true ]; then echo "a rehearsal: built and tested with throwaway keys, nothing published"; fi
           if [ "$PUBLISHING" != on ]; then echo "publishing is switched off (repository variable PUBLISHING)"; fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
@@ -118,10 +145,13 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       room: ${{ steps.room.outputs.note }}
+      pdftoepub_version: ${{ steps.site.outputs.pdftoepub }}
+      pdftoepub_release: ${{ steps.pdftoepub.outputs.release }}
     environment: ${{ needs.follow.outputs.publish == 'true' && 'packages' || '' }}
     env:
       VERSION: ${{ needs.follow.outputs.version }}
       PUBLISH: ${{ needs.follow.outputs.publish }}
+      PDFTOEPUB_TAG: ${{ needs.follow.outputs.pdftoepub_tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -167,13 +197,46 @@ jobs:
             scripts/make-sums.sh builds packages release
             cp packages/* release/
           fi
+      - id: pdftoepub
+        name: Marqius PDF to EPUB's packages, served beside them
+        run: |
+          # one release of it is served: the one asked for, else the newest published here
+          mkdir -p pdftoepub-packages
+          tag="$PDFTOEPUB_TAG"
+          release=false
+          if [ -z "$tag" ] && [ "$PUBLISH" = true ]; then
+            # its packages as first published, byte for byte
+            scripts/pdftoepub-newest.sh pdftoepub-packages
+          else
+            # not publishing: the newest one, built again with this run's throwaway keys
+            if [ -z "$tag" ]; then tag="$(scripts/pdftoepub-newest.sh)"; fi
+            if [ -n "$tag" ] && [ "$PUBLISH" = true ] && gh release view "pdftoepub-$tag" >/dev/null 2>&1; then
+              # published by an earlier run that stopped before the site: its files as they are
+              gh release download "pdftoepub-$tag" --dir pdftoepub-release
+              (cd pdftoepub-release && sha256sum --ignore-missing --quiet -c SHA256SUMS)
+            elif [ -n "$tag" ]; then
+              scripts/build-pdftoepub.sh "$tag" pdftoepub-release
+            fi
+            if [ -n "$tag" ]; then
+              cp pdftoepub-release/*.deb pdftoepub-release/*.rpm pdftoepub-release/*.apk pdftoepub-packages/
+              if [ "$PUBLISH" = true ]; then release=true; fi
+            fi
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Marqius PDF to EPUB's packages to serve:"; ls -1 pdftoepub-packages
       - name: The packages of every release before, kept in the repositories
         if: env.PUBLISH == 'true'
-        run: scripts/previous-releases.sh "$VERSION" before 900
-      - name: Write and sign the repositories, and their page
+        # Marqius PDF to EPUB's are never left out: these have the room that remains after them
+        run: |
+          pdftoepub_mb=0
+          if ls pdftoepub-packages/* >/dev/null 2>&1; then pdftoepub_mb="$(du -cm pdftoepub-packages/* | tail -n 1 | cut -f1)"; fi
+          scripts/previous-releases.sh "$VERSION" before "$((900 - pdftoepub_mb))"
+      - id: site
+        name: Write and sign the repositories, and their page
         run: |
           mkdir -p pool before
           cp packages/* pool/
+          if ls pdftoepub-packages/* >/dev/null 2>&1; then cp pdftoepub-packages/* pool/; fi
           # the site as it was before this release is written first, for the update test: apt
           # ignores an index dated earlier than the one it holds, and a real one never is
           if ls before/*.deb >/dev/null 2>&1; then
@@ -183,6 +246,7 @@ jobs:
           fi
           scripts/make-repos.sh pool site "$BASE_URL"
           python3 scripts/make-index.py README.md site ${{ needs.follow.outputs.publish == 'true' && '--strict' || '' }}
+          echo "pdftoepub=$(cat site/VERSION-pdftoepub 2>/dev/null || true)" >> "$GITHUB_OUTPUT"
       - id: room
         name: How much of GitHub Pages' 1 GB the repositories use
         run: |
@@ -207,6 +271,12 @@ jobs:
         with:
           name: release
           path: release
+          retention-days: 7
+      - if: steps.pdftoepub.outputs.release == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pdftoepub-release
+          path: pdftoepub-release
           retention-days: 7
 
   test:
@@ -273,14 +343,23 @@ jobs:
         with:
           name: site
           path: site
+      - if: needs.build.outputs.pdftoepub_release == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pdftoepub-release
+          path: pdftoepub-release
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      # marqius-wkhtmltopdf's release, when the run has a new one (a run for Marqius PDF to EPUB
+      # alone takes the release the repositories serve as it was published)
       - name: Sign SHA256SUMS with cosign (Sigstore records the signature publicly)
+        if: needs.follow.outputs.new == 'true'
         run: |
           [ -s release/SHA256SUMS.sigstore.json ] || cosign sign-blob --yes --bundle release/SHA256SUMS.sigstore.json release/SHA256SUMS
           cosign verify-blob release/SHA256SUMS --bundle release/SHA256SUMS.sigstore.json \
             --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/packages.yml@refs/heads/main" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com
       - name: Record how each file was made (GitHub's build provenance)
+        if: needs.follow.outputs.new == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
@@ -289,6 +368,7 @@ jobs:
             release/*.apk
             release/SHA256SUMS
       - name: Publish the release
+        if: needs.follow.outputs.new == 'true'
         run: |
           if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # an earlier run published it and stopped before the site: add only what it lacks
@@ -306,6 +386,49 @@ jobs:
             } > "$RUNNER_TEMP/notes.md"
             gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" \
               --title "marqius-wkhtmltopdf $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+      # Marqius PDF to EPUB's release, when the run adds one: it keeps the packages for every later run
+      - name: Sign Marqius PDF to EPUB's SHA256SUMS with cosign
+        if: needs.build.outputs.pdftoepub_release == 'true'
+        run: |
+          [ -s pdftoepub-release/SHA256SUMS.sigstore.json ] || cosign sign-blob --yes --bundle pdftoepub-release/SHA256SUMS.sigstore.json pdftoepub-release/SHA256SUMS
+          cosign verify-blob pdftoepub-release/SHA256SUMS --bundle pdftoepub-release/SHA256SUMS.sigstore.json \
+            --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/packages.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+      - name: Record how each of Marqius PDF to EPUB's files was made (GitHub's build provenance)
+        if: needs.build.outputs.pdftoepub_release == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            pdftoepub-release/*.deb
+            pdftoepub-release/*.rpm
+            pdftoepub-release/*.apk
+            pdftoepub-release/SHA256SUMS
+      - name: Publish Marqius PDF to EPUB's release
+        if: needs.build.outputs.pdftoepub_release == 'true'
+        env:
+          TAG: ${{ needs.follow.outputs.pdftoepub_tag }}
+        run: |
+          release="pdftoepub-$TAG"
+          if gh release view "$release" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # an earlier run published it and stopped before the site: add only what it lacks
+            have="$(gh release view "$release" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+            for f in pdftoepub-release/*; do
+              echo "$have" | grep -qx "${f##*/}" || gh release upload "$release" "$f" --repo "$GITHUB_REPOSITORY"
+            done
+          else
+            {
+              echo "Marqius PDF to EPUB ${TAG#v} for apt, dnf and apk: the package marqius-pdftoepub, made from [its release](https://github.com/marqiushq/marqius-pdftoepub/releases/tag/$TAG). Once the repository is set up as the [README](https://github.com/$GITHUB_REPOSITORY#readme) shows, \`sudo apt install marqius-pdftoepub\`, \`sudo dnf install marqius-pdftoepub\` or \`apk add marqius-pdftoepub\` installs it."
+              echo
+              echo "SHA256SUMS lists that release's two Linux programs and the six packages made from them. It is signed with the package key (SHA256SUMS.asc) and with cosign (SHA256SUMS.sigstore.json), and each package and SHA256SUMS carries GitHub's build provenance."
+              echo
+              echo "Installed and tested before publishing on Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04, Rocky Linux 9 and 10, Red Hat Enterprise Linux 9 (UBI), Fedora, Amazon Linux 2023 and Alpine 3.22, 3.23 and 3.24, on x86-64 and ARM64: [the run]($RUN_URL)."
+            } > "$RUNNER_TEMP/pdftoepub-notes.md"
+            # never the repository's latest release, which README's lines fetch marqius-wkhtmltopdf's SHA256SUMS from
+            prerelease=""
+            case "$TAG" in *-*) prerelease=--prerelease ;; esac
+            gh release create "$release" pdftoepub-release/* --repo "$GITHUB_REPOSITORY" --latest=false $prerelease \
+              --title "Marqius PDF to EPUB ${TAG#v}" --notes-file "$RUNNER_TEMP/pdftoepub-notes.md"
           fi
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -326,7 +449,7 @@ jobs:
           fi
 
   verify:
-    needs: [follow, publish]
+    needs: [follow, build, publish]
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -341,15 +464,18 @@ jobs:
       attestations: read
     env:
       VERSION: ${{ needs.follow.outputs.version }}
+      PDFTOEPUB_VERSION: ${{ needs.build.outputs.pdftoepub_version }}
       PLATFORMS: ${{ matrix.platform }}
       PLATFORM: ${{ matrix.platform }}
       JOBS: "6"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Wait until the published repositories serve it
-        run: scripts/wait-live.sh "$VERSION"
+        run: |
+          scripts/wait-live.sh "$VERSION"
+          if [ -n "$PDFTOEPUB_VERSION" ]; then VERSION_FILE=VERSION-pdftoepub scripts/wait-live.sh "$PDFTOEPUB_VERSION"; fi
       - name: README's lines on 13 systems, against the published repositories
-        run: RESULTS="$RUNNER_TEMP/live" scripts/test-repos.sh --live
+        run: RESULTS="$RUNNER_TEMP/live" EXPECT_PDFTOEPUB="$PDFTOEPUB_VERSION" scripts/test-repos.sh --live
       - name: Room for the Dockerfile tests' larger images
         run: docker system prune -af > /dev/null
       - name: README's Dockerfile lines
@@ -374,7 +500,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          NEW: ${{ needs.follow.outputs.new }}
+          PDFTOEPUB_TAG: ${{ needs.follow.outputs.pdftoepub_tag }}
         run: |
+          what="marqius-wkhtmltopdf $VERSION"
+          if [ "$NEW" != true ] && [ -n "$PDFTOEPUB_TAG" ]; then what="Marqius PDF to EPUB ${PDFTOEPUB_TAG#v}"; fi
           gh issue create --repo "$GITHUB_REPOSITORY" \
-            --title "marqius-wkhtmltopdf $VERSION is published, but a README line failed on ${{ matrix.arch }}" \
+            --title "$what is published, but a README line failed on ${{ matrix.arch }}" \
             --body "The published repositories were tested with README.md's lines after publishing, and one failed: $RUN_URL"

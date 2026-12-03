@@ -18,9 +18,22 @@ for arch in amd64 arm64; do
     apt-ftparchive -o APT::FTPArchive::MD5=false -o APT::FTPArchive::SHA1=false \
         --arch "$arch" packages pool > "$d/Packages"
     grep -q '^Package: marqius-wkhtmltopdf$' "$d/Packages" || { echo "no $arch package for apt" >&2; exit 1; }
+    if [ -d pool/main/m/marqius-pdftoepub ]; then
+        grep -q '^Package: marqius-pdftoepub$' "$d/Packages" || { echo "no $arch package of marqius-pdftoepub for apt" >&2; exit 1; }
+    fi
     gzip -9nk "$d/Packages"
     xz -9k "$d/Packages"
 done
+# Marqius PDF to EPUB, when the site has it: the newest version served, as tagged
+# (its packages' 0.1.0~beta.1 is 0.1.0-beta.1)
+if [ -d pool/main/m/marqius-pdftoepub ]; then
+    newest=""
+    for deb in pool/main/m/marqius-pdftoepub/*.deb; do
+        v="$(dpkg-deb -f "$deb" Version)"; v="${v%-*}"
+        if [ -z "$newest" ] || dpkg --compare-versions "$v" gt "$newest"; then newest="$v"; fi
+    done
+    echo "$newest" | sed 's/~/-/' > /site/VERSION-pdftoepub
+fi
 # by-hash copies too, so that a client holding an older Release still finds the Packages it names
 apt-ftparchive \
     -o APT::FTPArchive::DoByHash=true \
@@ -46,6 +59,9 @@ gpg_sign --detach-sign --armor -o dists/stable/Release.gpg dists/stable/Release
 # ---- dnf: one repository for every release of Rocky, RHEL, Fedora and Amazon Linux
 cd /site/rpm
 createrepo_c --quiet --no-database --checksum sha256 --general-compress-type gz .
+if ls packages/marqius-pdftoepub-*.rpm >/dev/null 2>&1; then
+    zcat repodata/*-primary.xml.gz | grep -q '<name>marqius-pdftoepub</name>' || { echo "no marqius-pdftoepub for dnf" >&2; exit 1; }
+fi
 gpg_sign --detach-sign --armor -o repodata/repomd.xml.asc repodata/repomd.xml
 cat > marqius.repo <<EOF
 [marqius]
