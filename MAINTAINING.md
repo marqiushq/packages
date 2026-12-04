@@ -30,6 +30,7 @@ The run downloads that release's two Linux programs and uses them only if they m
 
 - If a run by hand shows as cancelled, a newer run took its place in the queue; run it again.
 - A run with the same tag completes a release of it that an earlier run left unfinished. Until then, a run that publishes stops if the newest `pdftoepub-v*` release has packages missing (the site never served it).
+- GitHub keeps no `~` in a file's name, so a preview's `.deb` and `.rpm` files are stored in its release as `marqius-pdftoepub_0.1.0.beta.1-1_amd64.deb` where its `SHA256SUMS` lists `marqius-pdftoepub_0.1.0~beta.1-1_amd64.deb`. `scripts/pdftoepub-newest.sh` gives each package back the name `SHA256SUMS` lists, the name the repositories serve it under, before checking it; all six must match. Runs that publish nothing check the newest release's packages the same way.
 - `package/pdftoepub/nfpm.yaml` is its package definition, and `package/pdftoepub/copyright` carries its licence: the Preview Licence in [its repository](https://github.com/marqiushq/marqius-pdftoepub/blob/main/LICENSE.md). When that licence changes, change this copy with it.
 
 ## Switching publishing on and off
@@ -91,7 +92,7 @@ These throwaway keys are enough for every local test. The scripts need Docker, a
 | `scripts/follow-release.py --site URL --out builds --always` | fetches and checks the latest builds |
 | `scripts/build-packages.sh VERSION builds packages` | the eight packages |
 | `scripts/build-pdftoepub.sh v0.1.0-beta.1 pdftoepub` | Marqius PDF to EPUB's six packages and its `SHA256SUMS` |
-| `scripts/pdftoepub-newest.sh DIR` | the packages of the newest release of it published here |
+| `scripts/pdftoepub-newest.sh DIR [TAG]` | the packages of the newest release of it published here (or of TAG's), each checked against its `SHA256SUMS` |
 | `scripts/make-repos.sh packages site https://packages.marqius.com` | the signed repositories (put Marqius PDF to EPUB's packages in the same folder) |
 | `scripts/test-repos.sh site` | README's lines on all 13 systems, through a local stand-in for the real address |
 | `scripts/test-repos.sh --upgrade OLD NEW` | the update line, from one site to the next |

@@ -208,16 +208,16 @@ jobs:
             # its packages as first published, byte for byte
             scripts/pdftoepub-newest.sh pdftoepub-packages
           else
-            # not publishing: the newest one, built again with this run's throwaway keys
-            if [ -z "$tag" ]; then tag="$(scripts/pdftoepub-newest.sh)"; fi
+            # not publishing: the newest one, its published packages checked as a publishing run
+            # checks them, then built again with this run's throwaway keys
+            if [ -z "$tag" ]; then tag="$(scripts/pdftoepub-newest.sh "$RUNNER_TEMP/pdftoepub-published")"; fi
             if [ -n "$tag" ] && [ "$PUBLISH" = true ] && gh release view "pdftoepub-$tag" >/dev/null 2>&1; then
               # published by an earlier run that stopped before the site: its files as they are
               gh release download "pdftoepub-$tag" --dir pdftoepub-release
-              (cd pdftoepub-release && sha256sum --ignore-missing --quiet -c SHA256SUMS)
+              scripts/pdftoepub-newest.sh pdftoepub-packages "$tag" > /dev/null
+              release=true
             elif [ -n "$tag" ]; then
               scripts/build-pdftoepub.sh "$tag" pdftoepub-release
-            fi
-            if [ -n "$tag" ]; then
               cp pdftoepub-release/*.deb pdftoepub-release/*.rpm pdftoepub-release/*.apk pdftoepub-packages/
               if [ "$PUBLISH" = true ]; then release=true; fi
             fi
@@ -412,9 +412,10 @@ jobs:
           release="pdftoepub-$TAG"
           if gh release view "$release" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # an earlier run published it and stopped before the site: add only what it lacks
+            # (GitHub stores a "~" in a file's name as ".")
             have="$(gh release view "$release" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
             for f in pdftoepub-release/*; do
-              echo "$have" | grep -qx "${f##*/}" || gh release upload "$release" "$f" --repo "$GITHUB_REPOSITORY"
+              echo "$have" | grep -qxF "$(echo "${f##*/}" | tr '~' '.')" || gh release upload "$release" "$f" --repo "$GITHUB_REPOSITORY"
             done
           else
             {
